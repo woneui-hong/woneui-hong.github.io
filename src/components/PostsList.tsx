@@ -133,6 +133,12 @@ function sortPostsByDate(posts: Post[]): Post[] {
   }
 }
 
+/** YYYY-MM-DD, or nothing for a post without a valid date. */
+function isoDate(date: string): string {
+  const parsed = new Date(date)
+  return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().split('T')[0]
+}
+
 export default function PostsList({ initialPosts, initialLang }: PostsListProps) {
   // Always call hooks at the top level (React rules)
   const languageContext = useLanguage()
@@ -402,7 +408,7 @@ export default function PostsList({ initialPosts, initialLang }: PostsListProps)
                   <div className="flex items-center gap-1">
                     <Calendar size={14} />
                     <span suppressHydrationWarning>
-                      {new Date(post.metadata.date).toISOString().split('T')[0]}
+                      {isoDate(post.metadata.date)}
                     </span>
                   </div>
                   {post.metadata.category && (
@@ -467,9 +473,9 @@ export default function PostsList({ initialPosts, initialLang }: PostsListProps)
                   <div className="flex items-center gap-1">
                     <Calendar size={14} />
                     <span suppressHydrationWarning>
-                      {isClient 
+                      {isClient && isoDate(post.metadata.date)
                         ? new Date(post.metadata.date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
-                        : new Date(post.metadata.date).toISOString().split('T')[0]
+                        : isoDate(post.metadata.date)
                       }
                     </span>
                   </div>

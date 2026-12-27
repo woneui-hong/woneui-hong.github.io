@@ -45,6 +45,13 @@ function slugify(name: string): string {
     .replace(/^-|-$/g, '')
 }
 
+function buildPostFolderName(date: string, postName: string): string {
+  const name = slugify(postName)
+  if (!name) return date
+  if (name.startsWith(`${date}-`)) return name
+  return `${date}-${name}`
+}
+
 function getPostDirFromSlug(slug: string): string {
   return path.join(postsDirectory, ...slug.split('/'))
 }
@@ -66,12 +73,27 @@ function readLangContent(slug: string, lang: 'en' | 'ko'): string {
   return content
 }
 
+function normalizeMetadata(data: Record<string, unknown>): PostMetadata {
+  const date = data.date
+  const normalizedDate =
+    date instanceof Date
+      ? date.toISOString().split('T')[0]
+      : typeof date === 'string'
+        ? date
+        : ''
+
+  return {
+    ...(data as unknown as PostMetadata),
+    date: normalizedDate,
+  }
+}
+
 function readMetadata(slug: string): PostMetadata {
   for (const lang of ['en', 'ko'] as const) {
     const filePath = getMarkdownPath(slug, lang)
     if (fs.existsSync(filePath)) {
       const { data } = matter(fs.readFileSync(filePath, 'utf8'))
-      return data as PostMetadata
+      return normalizeMetadata(data as Record<string, unknown>)
     }
   }
   return {
@@ -153,7 +175,7 @@ async function collectLinkPreviews(
   contentKo: string,
   existing: Record<string, LinkPreviewMeta> = {}
 ): Promise<Record<string, LinkPreviewMeta>> {
-  const urls = [...new Set([...extractPreviewUrls(contentEn), ...extractPreviewUrls(contentKo)])]
+  const urls = Array.from(new Set([...extractPreviewUrls(contentEn), ...extractPreviewUrls(contentKo)]))
   const previews: Record<string, LinkPreviewMeta> = { ...existing }
 
   for (const url of urls) {
@@ -169,16 +191,17 @@ function buildMetadata(input: SavePostInput, linkPreviews: Record<string, LinkPr
   const metadata: PostMetadata & { linkPreviews?: Record<string, LinkPreviewMeta> } = {
     title: input.metadata.title || input.postName,
     date: input.metadata.date || input.date,
-    time: input.metadata.time,
     author: input.metadata.author || 'Won Eui Hong',
     category: input.metadata.category || 'Blog',
     tags: input.metadata.tags || [],
     excerpt: input.metadata.excerpt || '',
     featured: input.metadata.featured ?? false,
     published: input.metadata.published ?? true,
-    series: input.metadata.series,
-    part: input.metadata.part,
   }
+
+  if (input.metadata.time) metadata.time = input.metadata.time
+  if (input.metadata.series) metadata.series = input.metadata.series
+  if (input.metadata.part != null) metadata.part = input.metadata.part
 
   if (Object.keys(linkPreviews).length > 0) {
     metadata.linkPreviews = linkPreviews
@@ -215,8 +238,8 @@ export function buildSlugFromInput(input: SavePostInput): string {
   const dateParts = input.date.split('-')
   const year = dateParts[0]
   const month = dateParts[1]
-  const postName = slugify(input.postName)
-  return `${year}/${month}/${postName}`
+  const folderName = buildPostFolderName(input.date, input.postName)
+  return `${year}/${month}/${folderName}`
 }
 
 export async function saveAdminPost(input: SavePostInput): Promise<{ slug: string }> {

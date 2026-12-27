@@ -1,7 +1,9 @@
 /**
  * Local admin API server (dev only).
- * Proxied from Next.js via rewrites so the static export build excludes API routes.
+ * Proxied from Next.js middleware in development so the static export build excludes API routes.
  */
+require('./shared/load-env').loadProjectEnv()
+
 const http = require('http')
 const { URL } = require('url')
 const { execSync } = require('child_process')
@@ -52,7 +54,8 @@ async function handlePreview(content, slug) {
   processedContent = preprocessEmbeds(processedContent, linkPreviews)
   const processedHtml = await remark()
     .use(remarkGfm.default || remarkGfm)
-    .use(remarkHtml.default || remarkHtml)
+    // The embeds above are raw HTML, which the default setting removes. The text is the owner's own.
+    .use(remarkHtml.default || remarkHtml, { sanitize: false })
     .process(processedContent)
 
   return processedHtml.toString()
@@ -89,9 +92,16 @@ async function handleMultipart(req) {
   return { slug, fileName, fileBuffer }
 }
 
+function normalizePathname(pathname) {
+  if (pathname.length > 1 && pathname.endsWith('/')) {
+    return pathname.slice(0, -1)
+  }
+  return pathname
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`)
-  const pathname = url.pathname
+  const pathname = normalizePathname(url.pathname)
 
   if (!pathname.startsWith('/api/admin')) {
     json(res, 404, { error: 'Not found' })
@@ -219,7 +229,7 @@ const server = http.createServer(async (req, res) => {
     json(res, 404, { error: 'Not found' })
   } catch (error) {
     console.error('Admin API error:', error)
-    json(res, 500, { error: error.message || 'Internal server error' })
+    json(res, error.status || 500, { error: error.message || 'Internal server error' })
   }
 })
 

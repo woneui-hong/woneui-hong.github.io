@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import { getAllPostSlugs, getPostBySlug } from '@/lib/posts'
+import { getPostBySlug, getPublishedPostSlugs } from '@/lib/posts'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 import BlogPostContent from '@/components/BlogPostContent'
@@ -9,7 +9,7 @@ import { getLanguageFromServer } from '@/lib/lang'
 const EMPTY_BLOG_PLACEHOLDER = '__empty__'
 
 export async function generateStaticParams() {
-  const slugs = getAllPostSlugs()
+  const slugs = await getPublishedPostSlugs()
   if (slugs.length === 0) {
     return [{ slug: [EMPTY_BLOG_PLACEHOLDER] }]
   }

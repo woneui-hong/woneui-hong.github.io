@@ -1,5 +1,3 @@
-import { redirect } from 'next/navigation'
-import { getSessionFromCookies } from '@/lib/admin-auth'
 import { listAdminPosts } from '@/lib/admin-posts'
 import PostList from '@/components/admin/PostList'
 
@@ -8,12 +6,7 @@ export const metadata = {
   robots: 'noindex, nofollow',
 }
 
-export default async function AdminDashboardPage() {
-  const session = await getSessionFromCookies()
-  if (!session?.authenticated) {
-    redirect('/admin')
-  }
-
+export default function AdminDashboardPage() {
   const posts = listAdminPosts()
 
   return <PostList posts={posts} />

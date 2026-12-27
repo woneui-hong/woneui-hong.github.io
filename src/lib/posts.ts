@@ -104,6 +104,11 @@ export function getAllPostSlugs(): string[] {
   return files.map((file) => file.slug)
 }
 
+/** The posts a static export may contain. It is public, so drafts stay out. */
+export async function getPublishedPostSlugs(): Promise<string[]> {
+  return (await getAllPosts()).map((post) => post.slug)
+}
+
 export async function getPostBySlug(slug: string, lang: 'en' | 'ko' = 'en'): Promise<Post | null> {
   // slug format: yyyy/mm/post-name or filename (for backward compatibility)
   const slugParts = slug.split('/')
@@ -212,7 +217,8 @@ export async function getPostBySlug(slug: string, lang: 'en' | 'ko' = 'en'): Pro
 
   const processedHtml = await remark()
     .use(remarkGfm)
-    .use(html)
+    // The embeds above are raw HTML, which the default setting removes. The text is the owner's own.
+    .use(html, { sanitize: false })
     .process(processedContent)
   const contentHtml = processedHtml.toString()
 

@@ -16,8 +16,9 @@ function getDomain(url) {
 }
 
 function buildLinkPreviewHtml(url, meta = {}) {
-  const title = escapeHtml(meta.title || url)
-  const description = escapeHtml(meta.description || '')
+  const oneLine = (text) => escapeHtml(text).replace(/\s+/g, ' ').trim()
+  const title = oneLine(meta.title || url)
+  const description = oneLine(meta.description)
   const image = meta.image ? escapeHtml(meta.image) : ''
   const domain = escapeHtml(getDomain(url))
   const safeUrl = escapeHtml(url)
@@ -26,14 +27,17 @@ function buildLinkPreviewHtml(url, meta = {}) {
     ? `<div class="link-preview-card__image"><img src="${image}" alt="" loading="lazy" /></div>`
     : ''
 
-  return `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="link-preview-card">
-  ${imageBlock}
-  <div class="link-preview-card__body">
-    <p class="link-preview-card__title">${title}</p>
-    ${description ? `<p class="link-preview-card__description">${description}</p>` : ''}
-    <p class="link-preview-card__domain">${domain}</p>
-  </div>
-</a>`
+  // Markdown ends an HTML block at the first blank line, so there must be none.
+  return [
+    `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="link-preview-card">`,
+    imageBlock,
+    '<div class="link-preview-card__body">',
+    `<p class="link-preview-card__title">${title}</p>`,
+    description && `<p class="link-preview-card__description">${description}</p>`,
+    `<p class="link-preview-card__domain">${domain}</p>`,
+    '</div>',
+    '</a>',
+  ].filter(Boolean).join('\n')
 }
 
 function getYouTubeId(url) {
@@ -73,13 +77,13 @@ function getVimeoId(url) {
 function buildVideoEmbedHtml(url) {
   const youtubeId = getYouTubeId(url)
   if (youtubeId) {
-    const embedUrl = `https://www.youtube.com/embed/${youtubeId}`
+    const embedUrl = `https://www.youtube.com/embed/${encodeURIComponent(youtubeId)}`
     return `<div class="video-embed"><iframe src="${embedUrl}" title="YouTube video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`
   }
 
   const vimeoId = getVimeoId(url)
   if (vimeoId) {
-    const embedUrl = `https://player.vimeo.com/video/${vimeoId}`
+    const embedUrl = `https://player.vimeo.com/video/${encodeURIComponent(vimeoId)}`
     return `<div class="video-embed"><iframe src="${embedUrl}" title="Vimeo video" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`
   }
 
@@ -90,13 +94,13 @@ function preprocessEmbeds(content, linkPreviews = {}) {
   let processed = content.replace(/\[preview\]\(([^)]+)\)/g, (match, url) => {
     const trimmed = url.trim()
     const meta = linkPreviews[trimmed] || {}
-    return buildLinkPreviewHtml(trimmed, meta)
+    return `\n\n${buildLinkPreviewHtml(trimmed, meta)}\n\n`
   })
 
   processed = processed.replace(/\[video\]\(([^)]+)\)/g, (match, url) => {
     const trimmed = url.trim()
     const embed = buildVideoEmbedHtml(trimmed)
-    return embed || match
+    return embed ? `\n\n${embed}\n\n` : match
   })
 
   return processed

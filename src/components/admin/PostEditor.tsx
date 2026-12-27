@@ -66,6 +66,7 @@ export default function PostEditor({
     ...initialMetadata,
     tags: initialMetadata.tags || [],
   })
+  const [tagsText, setTagsText] = useState((initialMetadata.tags || []).join(', '))
   const [contentEn, setContentEn] = useState(initialContentEn)
   const [contentKo, setContentKo] = useState(initialContentKo)
   const [previewHtml, setPreviewHtml] = useState('')
@@ -138,6 +139,14 @@ export default function PostEditor({
   async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
+    if (!postName.trim()) {
+      alert('Enter a post slug before uploading images')
+      return
+    }
+    if (!metadata.date) {
+      alert('Enter a date before uploading images')
+      return
+    }
 
     const currentSlug = slug || buildPreviewSlug()
     const formData = new FormData()
@@ -159,8 +168,18 @@ export default function PostEditor({
     const dateParts = metadata.date.split('-')
     const year = dateParts[0]
     const month = dateParts[1]
-    const name = postName.toLowerCase().replace(/[^\w\s-]/g, '').replace(/[\s_]+/g, '-')
-    return `${year}/${month}/${name}`
+    const slugified = postName
+      .toLowerCase()
+      .trim()
+      .replace(/[^\w\s-]/g, '')
+      .replace(/[\s_]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '')
+    // The same rule as scripts/shared/post-slug.js.
+    let folderName = `${metadata.date}-${slugified}`
+    if (!slugified) folderName = metadata.date
+    else if (slugified.startsWith(`${metadata.date}-`)) folderName = slugified
+    return `${year}/${month}/${folderName}`
   }
 
   async function handleSave(e?: FormEvent) {
@@ -173,12 +192,17 @@ export default function PostEditor({
       alert('Title is required')
       return
     }
+    if (!metadata.date) {
+      alert('Date is required')
+      return
+    }
 
     setSaving(true)
     setMessage('')
 
     const payload = {
       slug: mode === 'edit' ? slug : undefined,
+      draftSlug: mode === 'create' && slug ? slug : undefined,
       postName: postName.trim(),
       date: metadata.date,
       metadata: {
@@ -208,10 +232,11 @@ export default function PostEditor({
       setSlug(data.slug)
       setMessage('Saved successfully')
       if (mode === 'create') {
-        router.push(`/admin/posts/${data.slug.split('/').map(encodeURIComponent).join('/')}/edit`)
+        router.push(`/admin/posts/edit/${data.slug.split('/').map(encodeURIComponent).join('/')}`)
       }
     } else {
-      setMessage('Failed to save post')
+      const data = await res.json().catch(() => ({}))
+      setMessage(data.error || 'Failed to save post')
     }
   }
 
@@ -310,7 +335,7 @@ export default function PostEditor({
                 onChange={(e) => setPostName(e.target.value)}
                 disabled={mode === 'edit'}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-gray-100"
-                placeholder="my-first-post"
+                placeholder="example-post (saved as yyyy-mm-dd-example-post)"
                 required
               />
             </div>
@@ -345,11 +370,14 @@ export default function PostEditor({
               <label className="block text-sm font-medium text-gray-700 mb-1">Tags (comma-separated)</label>
               <input
                 type="text"
-                value={Array.isArray(metadata.tags) ? metadata.tags.join(', ') : ''}
-                onChange={(e) => setMetadata({
-                  ...metadata,
-                  tags: e.target.value.split(',').map((t) => t.trim()).filter(Boolean),
-                })}
+                value={tagsText}
+                onChange={(e) => {
+                  setTagsText(e.target.value)
+                  setMetadata({
+                    ...metadata,
+                    tags: e.target.value.split(',').map((t) => t.trim()).filter(Boolean),
+                  })
+                }}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
             </div>

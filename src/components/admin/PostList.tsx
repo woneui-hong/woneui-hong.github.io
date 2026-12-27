@@ -106,7 +106,7 @@ export default function PostList({ posts }: PostListProps) {
                   </div>
                 </div>
                 <Link
-                  href={`/admin/posts/${post.slug.split('/').map(encodeURIComponent).join('/')}/edit`}
+                  href={`/admin/posts/edit/${post.slug.split('/').map(encodeURIComponent).join('/')}`}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm text-primary border border-primary/20 rounded-lg hover:bg-primary/5 transition-colors shrink-0"
                 >
                   <Edit size={14} />

@@ -4,18 +4,9 @@ const matter = require('gray-matter')
 const { execSync } = require('child_process')
 const { extractPreviewUrls } = require('./remark-embeds')
 const { fetchLinkPreview } = require('./link-preview')
+const { buildSlugFromInput } = require('./post-slug')
 
 const postsDirectory = path.join(process.cwd(), 'content/posts')
-
-function slugify(name) {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/[\s_]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-}
 
 function getPostDirFromSlug(slug) {
   return path.join(postsDirectory, ...slug.split('/'))
@@ -137,16 +128,17 @@ function buildMetadata(input, linkPreviews) {
   const metadata = {
     title: input.metadata.title || input.postName,
     date: input.metadata.date || input.date,
-    time: input.metadata.time,
     author: input.metadata.author || 'Won Eui Hong',
     category: input.metadata.category || 'Blog',
     tags: input.metadata.tags || [],
     excerpt: input.metadata.excerpt || '',
     featured: input.metadata.featured ?? false,
     published: input.metadata.published ?? true,
-    series: input.metadata.series,
-    part: input.metadata.part,
   }
+
+  if (input.metadata.time) metadata.time = input.metadata.time
+  if (input.metadata.series) metadata.series = input.metadata.series
+  if (input.metadata.part != null) metadata.part = input.metadata.part
 
   if (Object.keys(linkPreviews).length > 0) {
     metadata.linkPreviews = linkPreviews
@@ -178,26 +170,54 @@ function ensureImagesDir(slug) {
   return imagesDir
 }
 
-function buildSlugFromInput(input) {
-  if (input.slug) return input.slug
-  const dateParts = input.date.split('-')
-  const year = dateParts[0]
-  const month = dateParts[1]
-  const postName = slugify(input.postName)
-  return `${year}/${month}/${postName}`
-}
-
 function rebuildPostsData() {
   execSync('node scripts/build-posts-data.js', { stdio: 'pipe', cwd: process.cwd() })
 }
 
+function postExists(slug) {
+  // Uploading an image creates the folder before the first save, so look for the text.
+  return ['en', 'ko'].some((lang) => fs.existsSync(getMarkdownPath(slug, lang)))
+}
+
+function badRequest(message) {
+  const error = new Error(message)
+  error.status = 400
+  return error
+}
+
+/** Images uploaded before the first save sit in a folder named after the post's name at that time. */
+function moveDraftImages(draftSlug, slug) {
+  if (!draftSlug || draftSlug === slug) return
+  if (!/^\d{4}\/\d{2}\/[\w-]+$/.test(draftSlug)) throw badRequest('Invalid draft slug')
+  const from = path.join(getPostDirFromSlug(draftSlug), 'res', 'images')
+  if (postExists(draftSlug) || !fs.existsSync(from)) return
+  const to = ensureImagesDir(slug)
+  for (const name of fs.readdirSync(from)) {
+    if (!fs.existsSync(path.join(to, name))) fs.renameSync(path.join(from, name), path.join(to, name))
+  }
+  // Remove only what is empty now.
+  for (const dir of [from, path.dirname(from), getPostDirFromSlug(draftSlug)]) {
+    if (fs.readdirSync(dir).length > 0) return
+    fs.rmdirSync(dir)
+  }
+}
+
 async function saveAdminPost(input) {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(input.metadata.date || input.date || '')) {
+    throw badRequest('A post needs a date')
+  }
   const slug = buildSlugFromInput(input)
+  if (!input.slug && postExists(slug)) {
+    const error = new Error(`A post already exists at ${slug}. Change the name or the date.`)
+    error.status = 409
+    throw error
+  }
   const postDir = getPostDirFromSlug(slug)
   if (!fs.existsSync(postDir)) {
     fs.mkdirSync(postDir, { recursive: true })
   }
   ensureImagesDir(slug)
+  if (!input.slug) moveDraftImages(input.draftSlug, slug)
 
   const existing = input.slug ? readLinkPreviews(input.slug) : {}
   const linkPreviews = await collectLinkPreviews(input.contentEn, input.contentKo, existing)

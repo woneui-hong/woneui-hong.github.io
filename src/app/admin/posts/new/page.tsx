@@ -1,5 +1,3 @@
-import { redirect } from 'next/navigation'
-import { getSessionFromCookies } from '@/lib/admin-auth'
 import PostEditor from '@/components/admin/PostEditor'
 
 export const metadata = {
@@ -7,11 +5,6 @@ export const metadata = {
   robots: 'noindex, nofollow',
 }
 
-export default async function NewPostPage() {
-  const session = await getSessionFromCookies()
-  if (!session?.authenticated) {
-    redirect('/admin')
-  }
-
+export default function NewPostPage() {
   return <PostEditor mode="create" />
 }

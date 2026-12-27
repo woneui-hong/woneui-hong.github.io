@@ -160,7 +160,8 @@ async function processMarkdown(content, slug, linkPreviews = {}) {
   // Convert markdown to HTML
   const processedHtml = await remark()
     .use(remarkGfm.default || remarkGfm)
-    .use(remarkHtml.default || remarkHtml)
+    // The embeds above are raw HTML, which the default setting removes. The text is the owner's own.
+    .use(remarkHtml.default || remarkHtml, { sanitize: false })
     .process(processedContent)
 
   return processedHtml.toString()
