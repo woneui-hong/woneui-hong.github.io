@@ -1,1 +1,41 @@
-[]
+[
+  {
+    "slug": "2026/06/2026-06-14-example-post",
+    "metadata": {
+      "title": "Test",
+      "date": "2026-06-14",
+      "author": "Won Eui Hong",
+      "category": "Blog",
+      "tags": [],
+      "excerpt": "",
+      "featured": false,
+      "published": true
+    }
+  },
+  {
+    "slug": "2026/06/2026-06-14-test-post",
+    "metadata": {
+      "title": "Test",
+      "date": "2026-06-14",
+      "author": "Won Eui Hong",
+      "category": "Blog",
+      "tags": [],
+      "excerpt": "",
+      "featured": false,
+      "published": true
+    }
+  },
+  {
+    "slug": "2026/06/my-first-blog",
+    "metadata": {
+      "title": "Test",
+      "date": "2026-06-14",
+      "author": "Won Eui Hong",
+      "category": "Blog",
+      "tags": [],
+      "excerpt": "",
+      "featured": false,
+      "published": true
+    }
+  }
+]
